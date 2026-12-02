@@ -1,0 +1,25 @@
+name: CI/CD Pipeline for MemCat
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        
+      - name: Setup Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '20'
+          
+      - name: Install HTML linter
+        run: npm install -g htmlhint
+        
+      - name: Lint HTML files
+        run: htmlhint index.html profile.html
