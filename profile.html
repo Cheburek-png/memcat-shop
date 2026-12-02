@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Личный кабинет | Мемные Коты</title>
+    <style>
+        :root {
+            --bg: #f4f4f9; --text: #333; --heading: #2c3e50; --subtext: #7f8c8d;
+            --card-bg: #ffffff; --border: #eee; --accent: #2980b9; --header-bg: #2c3e50; --header-text: #ffffff;
+            --btn-bg: #2980b9; --btn-text: #ffffff; --danger: #e74c3c; --success: #27ae60;
+            --shadow: rgba(0,0,0,0.1); --input-bg: #ffffff; --input-text: #333; --admin-color: #8e44ad;
+        }
+        [data-theme="dark"] {
+            --bg: #1a1a2e; --text: #eaeaea; --heading: #ecf0f1; --subtext: #a0a0b0;
+            --card-bg: #252541; --border: #3a3a5a; --accent: #5dade2; --header-bg: #12121f; --header-text: #ffffff;
+            --btn-bg: #5dade2; --btn-text: #12121f; --danger: #e74c3c; --success: #2ecc71;
+            --shadow: rgba(0,0,0,0.4); --input-bg: #2a2a45; --input-text: #eaeaea; --admin-color: #9b59b6;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: var(--bg);
+            color: var(--text); min-height: 100vh; display: flex; flex-direction: column;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+        header {
+            width: 100%; background-color: var(--header-bg); color: var(--header-text);
+            padding: 15px 30px; display: flex; align-items: center; justify-content: space-between;
+            flex-wrap: wrap; gap: 15px; box-shadow: 0 2px 8px var(--shadow); position: sticky; top: 0; z-index: 100;
+        }
+        .logo { font-size: 1.3rem; font-weight: bold; display: flex; align-items: center; gap: 8px; color: var(--header-text); text-decoration: none; transition: opacity 0.2s ease; }
+        .logo:hover { opacity: 0.8; }
+        .logo span { color: #f39c12; }
+        .theme-toggle { background: transparent; border: none; color: var(--header-text); font-size: 1.4rem; cursor: pointer; padding: 6px 10px; border-radius: 8px; transition: background 0.2s ease; }
+        .theme-toggle:hover { background: rgba(255,255,255,0.15); }
+        main { flex: 1; width: 100%; max-width: 900px; margin: 0 auto; padding: 30px 20px; display: flex; flex-direction: column; gap: 25px; }
+        h1 { color: var(--heading); text-align: center; margin-bottom: 5px; }
+        .subtitle { color: var(--subtext); text-align: center; margin-bottom: 10px; }
+        .profile-card { background: var(--card-bg); border-radius: 14px; box-shadow: 0 4px 12px var(--shadow); padding: 25px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+        .avatar { width: 90px; height: 90px; border-radius: 50%; background: linear-gradient(135deg, #f39c12, #e74c3c); display: flex; align-items: center; justify-content: center; font-size: 3rem; flex-shrink: 0; box-shadow: 0 4px 10px rgba(0,0,0,0.15); }
+        .avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
+        .profile-info { flex: 1; min-width: 200px; }
+        .profile-name { font-size: 1.4rem; font-weight: bold; color: var(--heading); margin-bottom: 6px; }
+        .profile-status { font-size: 0.9rem; font-weight: 600; margin-bottom: 4px; }
+        .profile-email { font-size: 0.9rem; color: var(--subtext); }
+        .role-buttons { margin-top: 15px; display: flex; gap: 10px; flex-wrap: wrap; }
+        .btn-login { padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; transition: opacity 0.2s ease; }
+        .btn-login:hover { opacity: 0.9; }
+        .btn-client { background: var(--accent); color: #fff; }
+        .btn-admin { background: var(--admin-color); color: #fff; }
+        .btn-logout { background: var(--danger); color: #fff; display: none; }
+        #adminPanel { display: none; background: var(--card-bg); padding: 20px; border-radius: 14px; box-shadow: 0 4px 12px var(--shadow); border: 2px solid var(--admin-color); }
+        #adminPanel h2 { color: var(--admin-color); margin-bottom: 15px; }
+        #adminPanel h3 { font-size: 1rem; margin-bottom: 10px; color: var(--heading); }
+        .admin-form { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+        .admin-form input { padding: 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--input-bg); color: var(--input-text); font-family: inherit; }
+        .admin-form button { padding: 10px; background: var(--admin-color); color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        #adminStockList { display: flex; flex-direction: column; gap: 5px; }
+        .stock-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px dashed var(--border); }
+        .btn-add-stock { background: var(--success); color: white; border: none; padding: 4px 10px; border-radius: 4px; cursor: pointer; font-weight: bold; margin-left: 10px; }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; }
+        .stat-card { background: var(--card-bg); border-radius: 12px; box-shadow: 0 4px 10px var(--shadow); padding: 20px; text-align: center; }
+        .stat-icon { font-size: 2rem; margin-bottom: 8px; }
+        .stat-value { font-size: 1.8rem; font-weight: bold; color: var(--accent); margin-bottom: 4px; }
+        .stat-label { font-size: 0.85rem; color: var(--subtext); }
+        .section-title { font-size: 1.2rem; color: var(--heading); margin-bottom: -10px; }
+        .orders-list { background: var(--card-bg); border-radius: 14px; box-shadow: 0 4px 12px var(--shadow); padding: 10px 20px; }
+        .order-item { display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px dashed var(--border); gap: 12px; flex-wrap: wrap; }
+        .order-item:last-child { border-bottom: none; }
+        .order-info { flex: 1; min-width: 180px; }
+        .order-name { font-weight: 600; color: var(--heading); margin-bottom: 3px; }
+        .order-date { font-size: 0.8rem; color: var(--subtext); }
+        .order-price { font-weight: 700; color: var(--success); font-size: 1.05rem; }
+        .order-status { font-size: 0.75rem; padding: 4px 10px; border-radius: 20px; background: rgba(39,174,96,0.15); color: var(--success); font-weight: 600; white-space: nowrap; }
+        .empty-orders { text-align: center; color: var(--subtext); padding: 30px 10px; font-style: italic; }
+        .danger-zone { background: var(--card-bg); border: 2px dashed var(--danger); border-radius: 14px; padding: 20px; display: flex; justify-content: space-between; align-items: center; gap: 15px; flex-wrap: wrap; }
+        .danger-zone p { color: var(--subtext); font-size: 0.9rem; }
+        .btn-danger { padding: 10px 20px; border: 2px solid var(--danger); background: transparent; color: var(--danger); border-radius: 8px; font-weight: 600; cursor: pointer; transition: all 0.2s ease; white-space: nowrap; }
+        .btn-danger:hover { background: var(--danger); color: #fff; }
+        footer { background: var(--header-bg); color: var(--header-text); text-align: center; padding: 20px; font-size: 0.85rem; opacity: 0.85; }
+        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: none; align-items: center; justify-content: center; z-index: 200; padding: 20px; }
+        .modal-overlay.open { display: flex; }
+        .modal { background: var(--card-bg); color: var(--text); border-radius: 14px; width: 100%; max-width: 400px; padding: 25px; box-shadow: 0 10px 40px rgba(0,0,0,0.4); text-align: center; }
+        .modal h3 { color: var(--heading); margin-bottom: 12px; }
+        .modal p { color: var(--subtext); font-size: 0.95rem; margin-bottom: 20px; }
+        .modal-buttons { display: flex; gap: 10px; }
+        .modal-buttons button { flex: 1; padding: 11px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.9rem; transition: opacity 0.2s ease; }
+        .modal-buttons button:hover { opacity: 0.9; }
+        .btn-cancel { background: transparent; border: 2px solid var(--border) !important; color: var(--text); }
+        .btn-confirm { background: var(--danger); color: #fff; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <a href="index.html" class="logo" title="На главную">🐱 Мемные Коты <span>&</span> Docker</a>
+        <button class="theme-toggle" id="themeToggle" title="Сменить тему">🌙</button>
+    </header>
+
+    <main>
+        <h1>Личный кабинет</h1>
+        <p class="subtitle">Тут живёт ваш внутренний кошатник</p>
+
+        <div class="profile-card">
+            <div class="avatar">
+                <img src="Reaction_pic.jpg" alt="Аватар" onerror="this.style.display='none'; this.parentElement.textContent='😼'">
+            </div>
+            <div class="profile-info">
+                <div class="profile-name" id="profileName">Гость</div>
+                <div class="profile-status" id="profileStatus" style="color: var(--danger);">🔴 Не авторизован</div>
+                <div class="profile-email" id="profileEmail">Войдите, чтобы покупать</div>
+                
+                <div class="role-buttons">
+                    <button id="loginClientBtn" class="btn-login btn-client">Войти как Клиент</button>
+                    <button id="loginAdminBtn" class="btn-login btn-admin">Войти как Админ</button>
+                    <button id="logoutBtn" class="btn-login btn-logout">Выйти из аккаунта</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="adminPanel">
+            <h2>⚙️ Панель управления (Админ)</h2>
+            <h3>Добавить нового кота:</h3>
+            <form class="admin-form" id="addCatForm">
+                <input type="text" id="newCatName" placeholder="Имя кота" required>
+                <input type="number" id="newCatPrice" placeholder="Цена (₽)" required min="1">
+                <input type="number" id="newCatStock" placeholder="Количество на складе" required min="0">
+                <input type="text" id="newCatDesc" placeholder="Описание мема" required>
+                <button type="submit">Добавить товар</button>
+            </form>
+            <h3>Текущие остатки на складе (нажмите + чтобы пополнить):</h3>
+            <div id="adminStockList"></div>
+        </div>
+
+        <h2 class="section-title">Статистика</h2>
+        <div class="stats-grid">
+            <div class="stat-card"><div class="stat-icon">🐾</div><div class="stat-value" id="statCats">0</div><div class="stat-label">Куплено котов</div></div>
+            <div class="stat-card"><div class="stat-icon">💸</div><div class="stat-value" id="statSpent">0 ₽</div><div class="stat-label">Потрачено</div></div>
+            <div class="stat-card"><div class="stat-icon">📬</div><div class="stat-value" id="statSuggestions">0</div><div class="stat-label">Идей отправлено</div></div>
+        </div>
+
+        <h2 class="section-title">История покупок</h2>
+        <div class="orders-list" id="ordersList"></div>
+
+        <h2 class="section-title">Опасная зона</h2>
+        <div class="danger-zone">
+            <p>Удалить всю историю покупок, пожелания, сбросить роли и вернуть стандартных котов?</p>
+            <button class="btn-danger" id="resetBtn">Сбросить всё 🗑️</button>
+        </div>
+    </main>
+
+    <footer>© 2026 Мемные Коты & Docker Lab · <a href="index.html" style="color:#f39c12; text-decoration:none;">← На главную</a></footer>
+
+    <div class="modal-overlay" id="confirmModal">
+        <div class="modal">
+            <h3>Точно сбросить? 😿</h3>
+            <p>Вся история покупок, отправленные пожелания, данные авторизации и добавленные товары будут удалены безвозвратно.</p>
+            <div class="modal-buttons">
+                <button class="btn-cancel" id="cancelReset">Отмена</button>
+                <button class="btn-confirm" id="confirmReset">Да, удалить</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ================== ТЕМА ==================
+        const themeToggle = document.getElementById('themeToggle');
+        const THEME_KEY = 'memcat_theme';
+        function applyTheme(theme) {
+            if (theme === 'dark') { document.documentElement.setAttribute('data-theme', 'dark'); themeToggle.textContent = '☀️'; } 
+            else { document.documentElement.removeAttribute('data-theme'); themeToggle.textContent = '🌙'; }
+        }
+        themeToggle.addEventListener('click', () => {
+            const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+            applyTheme(isDark ? 'light' : 'dark');
+            try { localStorage.setItem(THEME_KEY, isDark ? 'light' : 'dark'); } catch (e) {}
+        });
+
+        // ================== АВТОРИЗАЦИЯ ==================
+        const loginClientBtn = document.getElementById('loginClientBtn');
+        const loginAdminBtn = document.getElementById('loginAdminBtn');
+        const logoutBtn = document.getElementById('logoutBtn');
+        const adminPanel = document.getElementById('adminPanel');
+        const profileName = document.getElementById('profileName');
+        const profileStatus = document.getElementById('profileStatus');
+        const profileEmail = document.getElementById('profileEmail');
+
+        function updateUIBasedOnRole() {
+            const role = localStorage.getItem('memcat_role');
+            if (role === 'admin') {
+                profileName.textContent = "Главный Админ";
+                profileStatus.textContent = "🟣 Администратор";
+                profileStatus.style.color = "var(--admin-color)";
+                profileEmail.textContent = "admin@memes.ru";
+                adminPanel.style.display = "block";
+                loginClientBtn.style.display = "none";
+                loginAdminBtn.style.display = "none";
+                logoutBtn.style.display = "inline-block";
+                renderAdminStock();
+            } else if (role === 'client') {
+                profileName.textContent = "Мемный Котолюб";
+                profileStatus.textContent = "🟢 Клиент (В сети)";
+                profileStatus.style.color = "var(--success)";
+                adminPanel.style.display = "none";
+                loginClientBtn.style.display = "none";
+                loginAdminBtn.style.display = "none";
+                logoutBtn.style.display = "inline-block";
+            } else {
+                profileName.textContent = "Гость";
+                profileStatus.textContent = "🔴 Не авторизован";
+                profileStatus.style.color = "var(--danger)";
+                profileEmail.textContent = "Войдите, чтобы покупать";
+                adminPanel.style.display = "none";
+                loginClientBtn.style.display = "inline-block";
+                loginAdminBtn.style.display = "inline-block";
+                logoutBtn.style.display = "none";
+            }
+        }
+
+        loginClientBtn.addEventListener('click', () => { localStorage.setItem('memcat_logged_in', 'true'); localStorage.setItem('memcat_role', 'client'); updateUIBasedOnRole(); });
+        loginAdminBtn.addEventListener('click', () => { localStorage.setItem('memcat_logged_in', 'true'); localStorage.setItem('memcat_role', 'admin'); updateUIBasedOnRole(); });
+        logoutBtn.addEventListener('click', () => { localStorage.removeItem('memcat_logged_in'); localStorage.removeItem('memcat_role'); updateUIBasedOnRole(); });
+
+        // ================== АДМИН ПАНЕЛЬ ==================
+        const addCatForm = document.getElementById('addCatForm');
+        const adminStockList = document.getElementById('adminStockList');
+
+        // Дефолтные товары (копия из index.html, чтобы админка работала сразу)
+        const defaultCats = [
+            { id: "0", name: "Дудоня", price: 100, stock: 20, desc: "Дудонит на каждые работы", img: "дудоня.jpg", alert: "Я надудонил..." },
+            { id: "1", name: "Ооо", price: 150, stock: 15, desc: "Мы, когда Вы объясняете тему", img: "ооо.jpg", alert: "ОооООООоООоооо...." },
+            { id: "2", name: "Другалек", price: 200, stock: 10, desc: "Как мы обращаемся к чату гопоте", img: "другалек.jpg", alert: "Чат гпт, сделай как надо..." },
+            { id: "3", name: "Глупи", price: 120, stock: 5, desc: "Мы когда всегда", img: "глупи.jpg", alert: "Блин што делать...." },
+            { id: "4", name: "Сопля", price: 100, stock: 8, desc: "Приболел перед Новой Годой", img: "сопля.jpg", alert: "Холодно дома..." },
+            { id: "5", name: "НетБарсик", price: 100, stock: 12, desc: "Какое тебе детское шампанское", img: "нет_барсик.jpg", alert: "Да блин..." },
+            { id: "6", name: "ФуПокажи", price: 100, stock: 3, desc: "Просим у отличника его работу", img: "фупокажи.jpg", alert: "Ну покажи" },
+            { id: "7", name: "Мда", price: 100, stock: 1, desc: "Это я пишу данный сайт", img: "мда.jpg", alert: "Капец, че я наделала" }
+        ];
+
+        function renderAdminStock() {
+            let items = JSON.parse(localStorage.getItem('memcat_items'));
+            if (!items) {
+                localStorage.setItem('memcat_items', JSON.stringify(defaultCats));
+                items = defaultCats;
+            }
+
+            adminStockList.innerHTML = items.map((cat, index) => `
+                <div class="stock-item">
+                    <span>${cat.name}</span>
+                    <div>
+                        <span style="font-weight: bold; color: ${cat.stock > 0 ? 'var(--success)' : 'var(--danger)'}; margin-right: 10px;">${cat.stock} шт.</span>
+                        <button class="btn-add-stock" onclick="addStock(${index})">+1</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Функция пополнения остатка
+        window.addStock = function(index) {
+            let items = JSON.parse(localStorage.getItem('memcat_items'));
+            items[index].stock += 1;
+            localStorage.setItem('memcat_items', JSON.stringify(items));
+            renderAdminStock(); // Обновляем список
+        };
+
+        // Добавление нового кота
+        addCatForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const newCat = {
+                id: Date.now().toString(),
+                name: document.getElementById('newCatName').value,
+                price: Number(document.getElementById('newCatPrice').value),
+                stock: Number(document.getElementById('newCatStock').value),
+                desc: document.getElementById('newCatDesc').value,
+                img: "болванка.jpg",
+                alert: "Новый кот!"
+            };
+            let items = JSON.parse(localStorage.getItem('memcat_items'));
+            if (!items) items = [];
+            items.push(newCat);
+            localStorage.setItem('memcat_items', JSON.stringify(items));
+            
+            alert(`Кот "${newCat.name}" добавлен!`);
+            addCatForm.reset();
+            renderAdminStock();
+        });
+
+        // ================== СТАТИСТИКА И ИСТОРИЯ ==================
+        let orders = []; let suggestions = [];
+        try {
+            orders = JSON.parse(localStorage.getItem('memcat_orders') || '[]');
+            suggestions = JSON.parse(localStorage.getItem('memcat_suggestions') || '[]');
+        } catch (e) {}
+
+        const totalCats = orders.reduce((sum, o) => sum + (o.items || []).reduce((s, it) => s + (it.qty || 1), 0), 0);
+        const totalSpent = orders.reduce((sum, o) => sum + (o.total || 0), 0);
+        document.getElementById('statCats').textContent = totalCats;
+        document.getElementById('statSpent').textContent = totalSpent + ' ₽';
+        document.getElementById('statSuggestions').textContent = suggestions.length;
+
+        if (suggestions.length > 0 && localStorage.getItem('memcat_role') !== 'admin') {
+            const last = suggestions[suggestions.length - 1];
+            if (last.email) profileEmail.textContent = last.email;
+        }
+
+        const ordersList = document.getElementById('ordersList');
+        function renderOrders() {
+            if (orders.length === 0) {
+                ordersList.innerHTML = '<div class="empty-orders">Пока ни одного кота не куплено 🐾<br>Самое время это исправить!</div>';
+                return;
+            }
+            ordersList.innerHTML = orders.slice().reverse().map(order => {
+                const date = order.date ? new Date(order.date).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+                const itemsText = (order.items || []).map(it => `${it.name}${it.qty > 1 ? ` ×${it.qty}` : ''}`).join(', ');
+                return `
+                    <div class="order-item">
+                        <div class="order-info"><div class="order-name">${itemsText || 'Заказ'}</div><div class="order-date">${date}</div></div>
+                        <div class="order-price">${order.total || 0} ₽</div>
+                        <div class="order-status">✓ Оплачено</div>
+                    </div>
+                `;
+            }).join('');
+        }
+        renderOrders();
+
+        // ================== СБРОС ==================
+        const resetBtn = document.getElementById('resetBtn');
+        const confirmModal = document.getElementById('confirmModal');
+        const cancelReset = document.getElementById('cancelReset');
+        const confirmReset = document.getElementById('confirmReset');
+
+        resetBtn.addEventListener('click', () => confirmModal.classList.add('open'));
+        cancelReset.addEventListener('click', () => confirmModal.classList.remove('open'));
+        confirmModal.addEventListener('click', (e) => { if (e.target === confirmModal) confirmModal.classList.remove('open'); });
+
+        confirmReset.addEventListener('click', () => {
+            try {
+                localStorage.removeItem('memcat_orders');
+                localStorage.removeItem('memcat_suggestions');
+                localStorage.removeItem('memcat_cart');
+                localStorage.removeItem('memcat_items'); // Удаляем кастомных котов (сброс к дефолтным)
+                localStorage.removeItem('memcat_logged_in');
+                localStorage.removeItem('memcat_role');
+            } catch (e) {}
+            
+            orders = []; suggestions = [];
+            document.getElementById('statCats').textContent = '0';
+            document.getElementById('statSpent').textContent = '0 ₽';
+            document.getElementById('statSuggestions').textContent = '0';
+            renderOrders();
+            updateUIBasedOnRole();
+            confirmModal.classList.remove('open');
+        });
+
+        // ================== ИНИЦИАЛИЗАЦИЯ ==================
+        document.addEventListener('DOMContentLoaded', () => {
+            let theme = 'light'; try { theme = localStorage.getItem(THEME_KEY) || 'light'; } catch (e) {}
+            applyTheme(theme);
+            updateUIBasedOnRole();
+        });
+    </script>
+</body>
+</html>

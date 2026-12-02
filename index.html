@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мемные Коты и Погода | Docker Lab</title>
+    <style>
+        :root {
+            --bg: #f4f4f9; --text: #333; --heading: #2c3e50; --subtext: #7f8c8d;
+            --card-bg: #ffffff; --card-title: #34495e; --card-desc: #7f8c8d;
+            --border: #eee; --accent: #2980b9; --header-bg: #2c3e50; --header-text: #ffffff;
+            --footer-bg: #2c3e50; --footer-text: #ecf0f1; --input-bg: #ffffff; --input-text: #333;
+            --btn-bg: #2980b9; --btn-text: #ffffff; --danger: #e74c3c; --success: #27ae60;
+            --shadow: rgba(0,0,0,0.1); --shadow-hover: rgba(0,0,0,0.2);
+        }
+        [data-theme="dark"] {
+            --bg: #1a1a2e; --text: #eaeaea; --heading: #ecf0f1; --subtext: #a0a0b0;
+            --card-bg: #252541; --card-title: #ecf0f1; --card-desc: #a0a0b0;
+            --border: #3a3a5a; --accent: #5dade2; --header-bg: #12121f; --header-text: #ffffff;
+            --footer-bg: #12121f; --footer-text: #a0a0b0; --input-bg: #2a2a45; --input-text: #eaeaea;
+            --btn-bg: #5dade2; --btn-text: #12121f; --danger: #e74c3c; --success: #2ecc71;
+            --shadow: rgba(0,0,0,0.4); --shadow-hover: rgba(0,0,0,0.6);
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: var(--bg);
+            color: var(--text); display: flex; flex-direction: column; align-items: center;
+            min-height: 100vh; padding: 0; transition: background-color 0.3s ease, color 0.3s ease;
+        }
+        header {
+            width: 100%; background-color: var(--header-bg); color: var(--header-text);
+            padding: 15px 30px; display: flex; align-items: center; justify-content: space-between;
+            flex-wrap: wrap; gap: 15px; box-shadow: 0 2px 8px var(--shadow); position: sticky; top: 0; z-index: 100;
+        }
+        header .logo { font-size: 1.3rem; font-weight: bold; display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--header-text); transition: opacity 0.2s ease; }
+        header .logo:hover { opacity: 0.8; }
+        header .logo span { color: #f39c12; }
+        .header-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .header-btn {
+            background: transparent; border: 2px solid var(--header-text); color: var(--header-text);
+            padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 0.95rem;
+            font-weight: 600; transition: all 0.2s ease; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+        }
+        .header-btn:hover { background: var(--header-text); color: var(--header-bg); }
+        .theme-toggle { background: transparent; border: none; color: var(--header-text); font-size: 1.4rem; cursor: pointer; padding: 6px 10px; border-radius: 8px; transition: background 0.2s ease; }
+        .theme-toggle:hover { background: rgba(255,255,255,0.15); }
+        .cart-btn { position: relative; }
+        .cart-count {
+            background: var(--danger); color: #fff; border-radius: 50%; min-width: 20px; height: 20px;
+            font-size: 0.75rem; display: inline-flex; align-items: center; justify-content: center;
+            padding: 0 5px; font-weight: bold;
+        }
+        main { width: 100%; max-width: 1200px; padding: 20px; flex: 1; display: flex; flex-direction: column; align-items: center; }
+        h1 { margin-bottom: 10px; color: var(--heading); text-align: center; }
+        .subtitle { margin-bottom: 20px; color: var(--subtext); text-align: center; }
+        .gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; width: 100%; align-items: stretch; }
+        .card { background: var(--card-bg); border-radius: 12px; box-shadow: 0 4px 8px var(--shadow); overflow: hidden; transition: transform 0.3s ease, box-shadow 0.3s ease; display: flex; flex-direction: column; }
+        .card:hover { transform: translateY(-5px) scale(1.02); box-shadow: 0 8px 16px var(--shadow-hover); }
+        .card-image-container { width: 100%; background-color: #ddd; min-height: 180px; display: flex; align-items: center; justify-content: center; position: relative; cursor: pointer; overflow: hidden; }
+        .card img { width: 100%; height: auto; display: block; }
+        .card-image-container .placeholder { font-size: 4rem; opacity: 0.5; }
+        .card-content { padding: 15px; text-align: center; flex-grow: 1; display: flex; flex-direction: column; }
+        .card-title { font-size: 1.2rem; font-weight: bold; margin-bottom: 8px; color: var(--card-title); }
+        .card-desc { font-size: 0.9rem; color: var(--card-desc); margin-bottom: 10px; }
+        .stock-badge {
+            font-size: 0.8rem; font-weight: 600; padding: 4px 8px; border-radius: 20px;
+            background: rgba(39,174,96,0.15); color: var(--success); display: inline-block; margin-bottom: 10px;
+        }
+        .stock-badge.out { background: rgba(231,76,60,0.15); color: var(--danger); }
+        .api-data { margin-top: auto; padding-top: 10px; border-top: 1px dashed var(--border); font-size: 0.85rem; color: var(--accent); font-weight: 600; text-align: left; }
+        .api-data span { display: block; margin-bottom: 4px; }
+        .status-error { color: var(--danger); }
+        .status-loading { color: #f39c12; font-style: italic; }
+        .add-to-cart-btn { margin-top: 10px; padding: 10px; border: none; border-radius: 8px; background: var(--btn-bg); color: var(--btn-text); font-weight: 600; font-size: 0.9rem; cursor: pointer; transition: opacity 0.2s ease, transform 0.1s ease; width: 100%; }
+        .add-to-cart-btn:hover { opacity: 0.9; }
+        .add-to-cart-btn:active { transform: scale(0.98); }
+        .add-to-cart-btn:disabled { opacity: 0.5; cursor: not-allowed; background: var(--subtext); }
+        .add-to-cart-btn.added { background: var(--success); }
+        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: none; align-items: center; justify-content: center; z-index: 200; padding: 20px; }
+        .modal-overlay.open { display: flex; }
+        .modal { background: var(--card-bg); color: var(--text); border-radius: 14px; width: 100%; max-width: 520px; max-height: 85vh; display: flex; flex-direction: column; box-shadow: 0 10px 40px rgba(0,0,0,0.4); overflow: hidden; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; padding: 18px 22px; border-bottom: 1px solid var(--border); }
+        .modal-header h2 { font-size: 1.3rem; color: var(--heading); }
+        .modal-close { background: transparent; border: none; font-size: 1.6rem; cursor: pointer; color: var(--subtext); line-height: 1; }
+        .modal-close:hover { color: var(--danger); }
+        .cart-items { padding: 12px 22px; overflow-y: auto; flex: 1; }
+        .cart-empty { text-align: center; color: var(--subtext); padding: 30px 10px; font-style: italic; }
+        .cart-item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px dashed var(--border); }
+        .cart-item:last-child { border-bottom: none; }
+        .cart-item-thumb { width: 50px; height: 50px; border-radius: 8px; background: #ddd; display: flex; align-items: center; justify-content: center; font-size: 1.6rem; flex-shrink: 0; overflow: hidden; }
+        .cart-item-thumb img { width: 100%; height: 100%; object-fit: cover; }
+        .cart-item-info { flex: 1; min-width: 0; }
+        .cart-item-name { font-weight: 600; color: var(--card-title); font-size: 0.95rem; }
+        .cart-item-price { font-size: 0.85rem; color: var(--accent); font-weight: 600; }
+        .cart-item-remove { background: transparent; border: 1px solid var(--danger); color: var(--danger); border-radius: 6px; padding: 4px 8px; cursor: pointer; font-size: 0.85rem; transition: all 0.2s ease; flex-shrink: 0; }
+        .cart-item-remove:hover { background: var(--danger); color: #fff; }
+        .modal-footer { padding: 16px 22px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
+        .cart-total { display: flex; justify-content: space-between; font-weight: 700; font-size: 1.1rem; color: var(--heading); }
+        .cart-total .price { color: var(--success); }
+        .modal-footer-buttons { display: flex; gap: 10px; }
+        .btn { padding: 12px; border: none; border-radius: 8px; font-weight: 600; font-size: 0.95rem; cursor: pointer; transition: opacity 0.2s ease, transform 0.1s ease; flex: 1; }
+        .btn:hover { opacity: 0.9; }
+        .btn:active { transform: scale(0.98); }
+        .btn-checkout { background: var(--success); color: #fff; }
+        .btn-clear { background: transparent; border: 2px solid var(--danger); color: var(--danger); }
+        .btn-clear:hover { background: var(--danger); color: #fff; }
+        .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        footer { width: 100%; background: var(--footer-bg); color: var(--footer-text); padding: 40px 20px 25px; margin-top: 40px; transition: background-color 0.3s ease; }
+        .footer-inner { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 25px; }
+        .footer-title { font-size: 1.4rem; color: #fff; text-align: center; }
+        .footer-subtitle { text-align: center; font-size: 0.9rem; color: var(--footer-text); margin-top: -15px; }
+        .footer-form { display: flex; flex-direction: column; gap: 14px; }
+        .footer-form label { font-size: 0.9rem; font-weight: 600; margin-bottom: 4px; display: block; color: #fff; }
+        .footer-form input, .footer-form textarea { width: 100%; padding: 12px 14px; border-radius: 8px; border: 2px solid transparent; background: var(--input-bg); color: var(--input-text); font-size: 0.95rem; font-family: inherit; transition: border-color 0.2s ease; }
+        .footer-form input:focus, .footer-form textarea:focus { outline: none; border-color: var(--accent); }
+        .footer-form textarea { resize: vertical; min-height: 90px; }
+        .footer-form button { padding: 12px; border: none; border-radius: 8px; background: var(--btn-bg); color: var(--btn-text); font-weight: 700; font-size: 1rem; cursor: pointer; transition: opacity 0.2s ease; }
+        .footer-form button:hover { opacity: 0.9; }
+        .form-status { text-align: center; font-size: 0.9rem; min-height: 20px; }
+        .form-status.success { color: var(--success); }
+        .form-status.error { color: var(--danger); }
+        .footer-bottom { text-align: center; font-size: 0.8rem; color: var(--footer-text); opacity: 0.7; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 18px; margin-top: 10px; }
+        @media (max-width: 600px) { header { padding: 12px 15px; } header .logo { font-size: 1.1rem; } .header-btn { padding: 6px 12px; font-size: 0.85rem; } .modal-footer-buttons { flex-direction: column; } }
+    </style>
+</head>
+<body>
+
+    <header>
+        <a href="index.html" class="logo" title="На главную">🐱 Мемные Коты <span>&</span> Docker</a>
+        <div class="header-actions">
+            <a href="profile.html" class="header-btn">👤 Личный кабинет</a>
+            <button class="header-btn cart-btn" id="cartBtn">
+                🛒 Корзина <span class="cart-count" id="cartCount">0</span>
+            </button>
+            <button class="theme-toggle" id="themeToggle" title="Сменить тему">🌙</button>
+        </div>
+    </header>
+
+    <main>
+        <h1>Коты и Docker: Лабораторная</h1>
+        <p class="subtitle">Данные подтягиваются из Open-Meteo API</p>
+        <div class="gallery" id="gallery"></div>
+    </main>
+
+    <div class="modal-overlay" id="cartModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2>🛒 Корзина</h2>
+                <button class="modal-close" id="closeCartBtn">✕</button>
+            </div>
+            <div class="cart-items" id="cartItems"></div>
+            <div class="modal-footer">
+                <div class="cart-total">
+                    <span>Итого:</span>
+                    <span class="price" id="cartTotal">0 ₽</span>
+                </div>
+                <div class="modal-footer-buttons">
+                    <button class="btn btn-clear" id="clearCartBtn">Очистить</button>
+                    <button class="btn btn-checkout" id="checkoutBtn">Купить</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <div class="footer-inner">
+            <h2 class="footer-title">Предложить мемного кота</h2>
+            <p class="footer-subtitle">Оставьте почту и пожелания — какого кота добавить в галерею</p>
+            <form class="footer-form" id="suggestionForm">
+                <div>
+                    <label for="email">Ваша почта</label>
+                    <input type="email" id="email" name="email" placeholder="example@mail.ru" required>
+                </div>
+                <div>
+                    <label for="wish">Какого мемного кота добавить?</label>
+                    <textarea id="wish" name="wish" placeholder="Например: кота в шапке из фольги..." required></textarea>
+                </div>
+                <button type="submit">Отправить предложение ✉️</button>
+                <div class="form-status" id="formStatus"></div>
+            </form>
+            <div class="footer-bottom">
+                © 2026 Мемные Коты & Docker Lab. Все коты вымышлены, совпадения случайны.
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // ================== БАЗА ТОВАРОВ ==================
+        // Дефолтные товары. При первом запуске они сохраняются в localStorage.
+        const defaultCats = [
+            { id: "0", name: "Дудоня", price: 100, stock: 20, desc: "Дудонит на каждые работы", img: "дудоня.jpg", alert: "Я надудонил..." },
+            { id: "1", name: "Ооо", price: 150, stock: 15, desc: "Мы, когда Вы объясняете тему", img: "ооо.jpg", alert: "ОооООООоООоооо...." },
+            { id: "2", name: "Другалек", price: 200, stock: 10, desc: "Как мы обращаемся к чату гопоте", img: "другалек.jpg", alert: "Чат гпт, сделай как надо, как не надо не делай" },
+            { id: "3", name: "Глупи", price: 120, stock: 5, desc: "Мы когда всегда", img: "глупи.jpg", alert: "Блин што делать...." },
+            { id: "4", name: "Сопля", price: 100, stock: 8, desc: "Приболел перед Новой Годой", img: "сопля.jpg", alert: "Холодно дома..." },
+            { id: "5", name: "НетБарсик", price: 100, stock: 12, desc: "Какое тебе детское шампанское", img: "нет_барсик.jpg", alert: "Да блин..." },
+            { id: "6", name: "ФуПокажи", price: 100, stock: 3, desc: "Просим у отличника его работу", img: "фупокажи.jpg", alert: "Ну покажи" },
+            { id: "7", name: "Мда", price: 100, stock: 1, desc: "Это я пишу данный сайт", img: "мда.jpg", alert: "Капец, че я наделала" }
+        ];
+
+        // Инициализация базы, если ее нет
+        if (!localStorage.getItem('memcat_items')) {
+            localStorage.setItem('memcat_items', JSON.stringify(defaultCats));
+        }
+
+        let allCats = JSON.parse(localStorage.getItem('memcat_items'));
+        const CATS = {}; 
+        const gallery = document.getElementById('gallery');
+
+        // ================== КОРЗИНА ==================
+        let cart = {};
+        const cartBtn = document.getElementById('cartBtn');
+        const cartCount = document.getElementById('cartCount');
+        const cartModal = document.getElementById('cartModal');
+        const closeCartBtn = document.getElementById('closeCartBtn');
+        const cartItemsEl = document.getElementById('cartItems');
+        const cartTotalEl = document.getElementById('cartTotal');
+        const clearCartBtn = document.getElementById('clearCartBtn');
+        const checkoutBtn = document.getElementById('checkoutBtn');
+
+        function renderCatalog() {
+            gallery.innerHTML = '';
+            // Перечитываем базу (на случай, если админ что-то изменил в другой вкладке)
+            allCats = JSON.parse(localStorage.getItem('memcat_items'));
+
+            allCats.forEach(cat => {
+                // Обновляем объект для корзины
+                CATS[cat.id] = { name: cat.name, price: cat.price, stock: cat.stock };
+                
+                // Формируем бейдж наличия
+                const isOutOfStock = cat.stock <= 0;
+                const stockBadge = `<div class="stock-badge ${isOutOfStock ? 'out' : ''}">В наличии: ${cat.stock} шт.</div>`;
+                const btnDisabled = isOutOfStock ? 'disabled' : '';
+                const btnText = isOutOfStock ? 'Нет в наличии' : 'В корзину 🛒';
+
+                const cardHTML = `
+                    <div class="card" data-id="${cat.id}">
+                        <div class="card-image-container" onclick="alert('${cat.alert || 'Мяу!'}')">
+                            <img src="${cat.img}" alt="${cat.name}" onerror="this.style.display='none'; this.parentElement.innerHTML='<span class=\\'placeholder\\'>🐱</span>'">
+                        </div>
+                        <div class="card-content">
+                            <div class="card-title">${cat.name}</div>
+                            <div class="card-desc">${cat.desc}</div>
+                            ${stockBadge}
+                            <div class="api-data" id="data-${cat.id}"><span class="status-loading">Загрузка погоды...</span></div>
+                            <button class="add-to-cart-btn" onclick="handleAddToCart('${cat.id}', this)" ${btnDisabled}>${btnText}</button>
+                        </div>
+                    </div>
+                `;
+                gallery.insertAdjacentHTML('beforeend', cardHTML);
+            });
+            
+            fetchWeather();
+            renderCart(); // Обновляем корзину при загрузке
+        }
+
+        function saveCart() { try { localStorage.setItem('memcat_cart', JSON.stringify(cart)); } catch (e) {} }
+        function loadCart() { try { const raw = localStorage.getItem('memcat_cart'); if (raw) cart = JSON.parse(raw) || {}; } catch (e) { cart = {}; } }
+        
+        function cartTotalCount() { return Object.values(cart).reduce((s, q) => s + q, 0); }
+        function cartTotalPrice() { return Object.entries(cart).reduce((sum, [id, qty]) => sum + (CATS[id]?.price || 0) * qty, 0); }
+
+        function updateCartBadge() {
+            const count = cartTotalCount();
+            cartCount.textContent = count;
+            cartCount.style.display = count > 0 ? 'inline-flex' : 'none';
+        }
+
+        function renderCart() {
+            const entries = Object.entries(cart).filter(([id, qty]) => qty > 0 && CATS[id]);
+
+            if (entries.length === 0) {
+                cartItemsEl.innerHTML = '<div class="cart-empty">Корзина пуста 🐾<br>Добавьте мемных котов!</div>';
+            } else {
+                cartItemsEl.innerHTML = entries.map(([id, qty]) => {
+                    const cat = CATS[id];
+                    const card = document.querySelector(`.card[data-id="${id}"]`);
+                    const imgEl = card?.querySelector('img');
+                    const thumb = imgEl ? `<img src="${imgEl.getAttribute('src')}" alt="${cat.name}" onerror="this.parentElement.textContent='🐱'">` : '🐱';
+                    
+                    return `
+                        <div class="cart-item">
+                            <div class="cart-item-thumb">${thumb}</div>
+                            <div class="cart-item-info">
+                                <div class="cart-item-name">${cat.name} ${qty > 1 ? `× ${qty}` : ''}</div>
+                                <div class="cart-item-price">${cat.price * qty} ₽</div>
+                            </div>
+                            <button class="cart-item-remove" onclick="removeOne('${id}')">Убрать</button>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            cartTotalEl.textContent = cartTotalPrice() + ' ₽';
+            const empty = entries.length === 0;
+            clearCartBtn.disabled = empty;
+            checkoutBtn.disabled = empty;
+            updateCartBadge();
+            saveCart();
+        }
+
+        window.handleAddToCart = function(id, btn) {
+            const currentQtyInCart = cart[id] || 0;
+            const availableStock = CATS[id]?.stock || 0;
+
+            if (currentQtyInCart >= availableStock) {
+                alert(`Ограничение: в наличии всего ${availableStock} шт. кота "${CATS[id].name}". Больше добавить нельзя.`);
+                return;
+            }
+
+            cart[id] = currentQtyInCart + 1;
+            renderCart();
+            
+            if (btn) {
+                btn.textContent = '✓ Добавлено';
+                btn.classList.add('added');
+                setTimeout(() => {
+                    btn.textContent = 'В корзину 🛒';
+                    btn.classList.remove('added');
+                }, 800);
+            }
+        }
+
+        window.removeOne = function(id) {
+            if (!cart[id] || cart[id] <= 0) return;
+            cart[id] -= 1;
+            if (cart[id] === 0) delete cart[id];
+            renderCart();
+        }
+
+        function clearCart() { cart = {}; renderCart(); }
+
+        function checkout() {
+            if (cartTotalCount() === 0) return;
+            const isLoggedIn = localStorage.getItem('memcat_logged_in') === 'true';
+            const role = localStorage.getItem('memcat_role');
+
+            if (!isLoggedIn) {
+                if (confirm("Ограничение: для оформления заказа необходимо войти в учетную запись.\n\nПерейти в личный кабинет?")) window.location.href = 'profile.html';
+                return;
+            }
+            if (role === 'admin') {
+                alert("Вы вошли как Администратор. Оформление заказов доступно только Клиентам.");
+                return;
+            }
+
+            const total = cartTotalPrice();
+            const items = Object.entries(cart).map(([id, qty]) => ({
+                name: CATS[id]?.name || 'Кот',
+                price: CATS[id]?.price || 0,
+                qty
+            }));
+
+            // ВАЖНО: Обновляем остатки на складе после покупки!
+            let currentCats = JSON.parse(localStorage.getItem('memcat_items'));
+            currentCats.forEach(cat => {
+                if (cart[cat.id]) {
+                    cat.stock -= cart[cat.id];
+                    if (cat.stock < 0) cat.stock = 0; // Защита от отрицательных
+                }
+            });
+            localStorage.setItem('memcat_items', JSON.stringify(currentCats));
+
+            try {
+                const orders = JSON.parse(localStorage.getItem('memcat_orders') || '[]');
+                orders.push({ items, total, date: new Date().toISOString() });
+                localStorage.setItem('memcat_orders', JSON.stringify(orders));
+            } catch (e) {}
+
+            alert(`✅ Покупка оформлена!\n\nКотов куплено: ${cartTotalCount()}\nСумма: ${total} ₽\n\nСпасибо за поддержку мемных котов! 🐾`);
+            clearCart();
+            cartModal.classList.remove('open');
+            renderCatalog(); // Перерисовываем каталог, чтобы показать новые остатки
+        }
+
+        // ================== ТЕМА ==================
+        const themeToggle = document.getElementById('themeToggle');
+        const THEME_KEY = 'memcat_theme';
+        function applyTheme(theme) {
+            if (theme === 'dark') {
+                document.documentElement.setAttribute('data-theme', 'dark');
+                themeToggle.textContent = '☀️';
+            } else {
+                document.documentElement.removeAttribute('data-theme');
+                themeToggle.textContent = '🌙';
+            }
+        }
+        themeToggle.addEventListener('click', () => {
+            const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+            applyTheme(isDark ? 'light' : 'dark');
+            try { localStorage.setItem(THEME_KEY, isDark ? 'light' : 'dark'); } catch (e) {}
+        });
+
+        // ================== ПОГОДА ==================
+        const cities = [
+            { name: "Москва", lat: 55.75, lon: 37.61 }, { name: "Лондон", lat: 51.50, lon: -0.12 },
+            { name: "Париж", lat: 48.85, lon: 2.35 }, { name: "Токио", lat: 35.68, lon: 139.69 },
+            { name: "Сидней", lat: -33.87, lon: 151.21 }, { name: "Нью-Йорк", lat: 40.71, lon: -74.01 },
+            { name: "Каир", lat: 30.04, lon: 31.24 }, { name: "Рейкьявик", lat: 64.15, lon: -21.94 }
+        ];
+
+        async function fetchWeather() {
+            for (let i = 0; i < cities.length; i++) {
+                if (!allCats[i]) continue; 
+                const catId = allCats[i].id;
+                const city = cities[i];
+                const url = `https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}&current_weather=true`;
+                try {
+                    const response = await fetch(url);
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                    const data = await response.json();
+                    const dataDiv = document.getElementById(`data-${catId}`);
+                    if (dataDiv) {
+                        dataDiv.innerHTML = `<span>🏙️ Город: ${city.name}</span><span>🌡️ Температура: ${data.current_weather.temperature}°C</span><span>💨 Ветер: ${data.current_weather.windspeed} км/ч</span>`;
+                    }
+                } catch (error) {
+                    const dataDiv = document.getElementById(`data-${catId}`);
+                    if (dataDiv) dataDiv.innerHTML = `<span class="status-error">Ошибка API: ${error.message}</span>`;
+                }
+            }
+        }
+
+        // ================== ФОРМА ==================
+        document.getElementById('suggestionForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const email = document.getElementById('email').value.trim();
+            const wish = document.getElementById('wish').value.trim();
+            const status = document.getElementById('formStatus');
+
+            if (!email || !wish) { status.textContent = '⚠️ Заполните все поля.'; status.className = 'form-status error'; return; }
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { status.textContent = '⚠️ Введите корректную почту.'; status.className = 'form-status error'; return; }
+
+            status.textContent = '⏳ Отправляем...'; status.className = 'form-status';
+            setTimeout(() => {
+                try {
+                    const sugg = JSON.parse(localStorage.getItem('memcat_suggestions') || '[]');
+                    sugg.push({ email, wish, date: new Date().toISOString() });
+                    localStorage.setItem('memcat_suggestions', JSON.stringify(sugg));
+                } catch (e) {}
+                status.textContent = '✅ Спасибо! Ваше пожелание принято.'; status.className = 'form-status success';
+                document.getElementById('suggestionForm').reset();
+                setTimeout(() => { status.textContent = ''; }, 4000);
+            }, 600);
+        });
+
+        // ================== ИНИЦИАЛИЗАЦИЯ ==================
+        document.addEventListener('DOMContentLoaded', () => {
+            let theme = 'light'; try { theme = localStorage.getItem(THEME_KEY) || 'light'; } catch (e) {}
+            applyTheme(theme);
+            loadCart();
+            renderCatalog();
+            
+            cartBtn.addEventListener('click', () => { renderCart(); cartModal.classList.add('open'); });
+            closeCartBtn.addEventListener('click', () => cartModal.classList.remove('open'));
+            cartModal.addEventListener('click', (e) => { if (e.target === cartModal) cartModal.classList.remove('open'); });
+            clearCartBtn.addEventListener('click', clearCart);
+            checkoutBtn.addEventListener('click', checkout);
+        });
+    </script>
+</body>
+</html>
